@@ -31,18 +31,20 @@ jobs:
           BASE: ${{ github.base_ref }}
         run: |
           DIR="releases/${BRANCH//\//-}"
-          rm -rf "$DIR"
-          mkdir -p "$DIR"
+          OUT="$(mktemp -d)"
           sf sgd source delta --from "$(git merge-base "origin/$BASE" HEAD)" --to HEAD \
-            --source-dir force-app --output-dir "$DIR"
-          # Keep the destructive file only when something was deleted
-          if grep -qs '<types>' "$DIR/destructiveChanges/destructiveChanges.xml"; then
-            rm -f "$DIR/destructiveChanges/package.xml"
-          else
-            rm -rf "$DIR/destructiveChanges"
+            --source-dir force-app --output-dir "$OUT"
+          rm -rf "$DIR"
+          # No metadata changes: no release folder
+          if grep -qs '<types>' "$OUT/package/package.xml" "$OUT/destructiveChanges/destructiveChanges.xml"; then
+            mkdir -p "$DIR"
+            # package.xml is always included, even when empty (delete-only release)
+            cp "$OUT/package/package.xml" "$DIR/"
+            # destructiveChanges.xml only when something was deleted
+            if grep -qs '<types>' "$OUT/destructiveChanges/destructiveChanges.xml"; then
+              cp "$OUT/destructiveChanges/destructiveChanges.xml" "$DIR/"
+            fi
           fi
-          # No metadata changes: keep no folder
-          grep -rqs '<types>' "$DIR" || rm -rf "$DIR"
       - name: Commit it to the PR branch
         run: |
           git config user.name "github-actions[bot]"
