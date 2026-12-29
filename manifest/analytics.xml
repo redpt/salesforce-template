@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Reports and dashboards. These types do not accept *: replace the placeholders ExampleFolder, ExampleFolder/ExampleReport and ExampleFolder/ExampleDashboard with real folder and item API names before retrieving. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>ExampleFolder</members>
+        <members>ExampleFolder/ExampleReport</members>
+        <name>Report</name>
+    </types>
+    <types>
+        <members>ExampleFolder</members>
+        <members>ExampleFolder/ExampleDashboard</members>
+        <name>Dashboard</name>
+    </types>
+    <version>68.0</version>
+</Package>

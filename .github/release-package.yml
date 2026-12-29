@@ -1,0 +1,54 @@
+name: release-package
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: write
+concurrency:
+  group: release-package-${{ github.head_ref }}
+  cancel-in-progress: true
+jobs:
+  delta:
+    # sync/ branches hold what is already in Production
+    if: ${{ !startsWith(github.head_ref, 'sync/') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.head_ref }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install Salesforce CLI and sfdx-git-delta
+        run: |
+          npm install --global @salesforce/cli
+          echo y | sf plugins install sfdx-git-delta@6.45.1
+      - name: Generate the release folder
+        env:
+          BRANCH: ${{ github.head_ref }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          DIR="releases/${BRANCH//\//-}"
+          rm -rf "$DIR"
+          mkdir -p "$DIR"
+          sf sgd source delta --from "$(git merge-base "origin/$BASE" HEAD)" --to HEAD \
+            --source-dir force-app --output-dir "$DIR"
+          # Keep the destructive file only when something was deleted
+          if grep -qs '<types>' "$DIR/destructiveChanges/destructiveChanges.xml"; then
+            rm -f "$DIR/destructiveChanges/package.xml"
+          else
+            rm -rf "$DIR/destructiveChanges"
+          fi
+          # No metadata changes: keep no folder
+          grep -rqs '<types>' "$DIR" || rm -rf "$DIR"
+      - name: Commit it to the PR branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p releases
+          git add -A releases
+          git diff --cached --quiet && exit 0
+          git commit -m "chore: update release delta"
+          git push
